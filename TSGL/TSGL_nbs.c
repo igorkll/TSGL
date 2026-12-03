@@ -17,11 +17,40 @@ tsgl_nbs_loadedSamples* tsgl_nbs_loadSamples(size_t count, const char* prefix, c
 
     for (size_t i = 0; i < count; i++) {
         char path[TSGL_MAX_PATH_LEN];
-        TSGL_funcs_slnprintf(path, TSGL_MAX_PATH_LEN, "%s%i%s", prefix, i, suffix);
+        tsgl_funcs_slnprintf(path, TSGL_MAX_PATH_LEN, "%s%i%s", prefix, i, suffix);
 
         tsgl_sound* sound = &loadedSamples->samples[i];
 
         if (tsgl_sound_load_pcm(sound, TSGL_SOUND_FULLBUFFER, 0, path, sample_rate, bit_rate, channels, pcm_format) != ESP_OK) {
+            tsgl_nbs_freeSamples(loadedSamples);
+            return NULL;
+        }
+    }
+
+    return loadedSamples;
+}
+
+static void genSample(void* buffer, size_t bufferSize, size_t sample_rate, int waveType) {
+    uint8_t* u8_buffer = (uint8_t*)buffer;
+    for (size_t i = 0; i < bufferSize; i++) {
+        u8_buffer[i] = i % 256;
+    }
+}
+
+tsgl_nbs_loadedSamples* tsgl_nbs_generateSamples(size_t count, int64_t caps, size_t sample_rate, size_t bufferSize) {
+    tsgl_nbs_loadedSamples* loadedSamples = malloc(sizeof(tsgl_nbs_loadedSamples));
+    if (loadedSamples == NULL) return NULL;
+
+    loadedSamples->count = count;
+    loadedSamples->samples = calloc(count, sizeof(tsgl_sound));
+
+    for (size_t i = 0; i < count; i++) {
+        tsgl_sound* sound = &loadedSamples->samples[i];
+
+        void* buffer = tsgl_malloc(bufferSize, caps);
+        genSample(buffer, bufferSize, sample_rate, 0);
+
+        if (tsgl_sound_load_pcmFromRam(sound, buffer, bufferSize, true, sample_rate, 1, 1, tsgl_sound_pcm_unsigned) != ESP_OK) {
             tsgl_nbs_freeSamples(loadedSamples);
             return NULL;
         }
